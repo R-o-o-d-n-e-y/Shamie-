@@ -400,7 +400,7 @@
     <nav class="glass-bar preset-strip" aria-label="Angles du bouquet">
       <button type="button" class="pill-btn active" data-preset="full">Bouquet</button>
       <button type="button" class="pill-btn" data-preset="roses">Roses</button>
-      <button type="button" class="pill-btn" data-preset="lilies">Lys</button>
+      <button type="button" class="pill-btn" data-preset="peonies">Pivoines</button>
       <button type="button" class="pill-btn" data-preset="butterfly">Papillon</button>
       <button type="button" class="pill-btn" data-preset="paper">Papier</button>
     </nav>
@@ -434,6 +434,7 @@
       var dpr = 1;
       var baseDist = 4.9;
 
+      // Resize canvas with DPR scaling and responsive camera framing
       function resizeCanvas() {
         try {
           width = window.innerWidth || document.documentElement.clientWidth || 360;
@@ -510,10 +511,10 @@
         roseLight: [255, 198, 214],
         roseCrimsonDark: [104, 12, 34],
         roseCrimsonLight: [242, 92, 126],
-        lilyDark: [212, 168, 178],
-        lilyMid: [255, 224, 232],
-        lilyLight: [255, 250, 244],
-        lilyGold: [255, 208, 74],
+        peonyDark: [198, 92, 128],
+        peonyMid: [252, 196, 214],
+        peonyLight: [255, 244, 248],
+        peonyGold: [255, 208, 74],
         leafDark: [20, 68, 48],
         leafLight: [88, 164, 114],
         paperDark: [138, 108, 86],
@@ -675,72 +676,64 @@
         }
       }
 
-      // 3. Lilies ("lily & bloom ")
-      function buildLily(origin, axis, radiusScale) {
-        var word = 'lily & bloom ';
+      // 3. Peonies ("pivoine ")
+      function buildPeony(origin, axis, radiusScale) {
+        var word = 'pivoine ';
         var wLen = word.length;
         var frame = makeFrame(axis, rand() * Math.PI * 2);
-        var petals = 6;
+        var GOLDEN = Math.PI * (3 - Math.sqrt(5));
+        var petals = 24;
 
         for (var k = 0; k < petals; k++) {
-          var isInner = k % 2 === 0;
-          var baseAngle = (k / petals) * Math.PI * 2;
-          var pLen = 0.68 * radiusScale * (isInner ? 1.0 : 0.94);
-          var pWidth = 0.23 * radiusScale * (isInner ? 1.08 : 0.92);
-          var ns = 12;
-          var nw = 6;
+          var q = k / (petals - 1);
+          var reach = 0.42 * radiusScale * (0.42 + 0.72 * Math.pow(q, 0.85));
+          var span = 1.45 + 0.75 * q;
+          var baseAngle = GOLDEN * k;
+          var ns = 7;
+          var na = Math.floor(8 + 7 * q);
 
           for (var i = 0; i < ns; i++) {
-            var s = i / (ns - 1);
-            var widthProfile = Math.sin(s * Math.PI) * (1 - 0.25 * s);
-            var r = pLen * s;
-            var arch = Math.sin(s * Math.PI * 0.85) * 0.24 * radiusScale - Math.pow(s, 3.0) * 0.22 * radiusScale;
+            var s = lerp(0.12, 1.0, i / (ns - 1));
+            for (var j = 0; j < na; j++) {
+              var u = na > 1 ? (j / (na - 1)) * 2 - 1 : 0;
+              var edge = 1 - u * u;
+              var ruffle = Math.sin(u * Math.PI * 3 + k * 1.4) * 0.045 * s * (0.4 + 0.6 * q) * radiusScale;
+              var cup = (1 - q * 0.58) * Math.sin(s * Math.PI * 0.78) * 0.28 * radiusScale;
+              var r = reach * Math.sin(s * Math.PI * 0.52) * (0.68 + 0.32 * edge);
+              var h = cup + ruffle + (1 - q) * 0.08 * edge * radiusScale;
+              var angle = baseAngle + u * span * 0.55;
 
-            for (var j = 0; j < nw; j++) {
-              var u = nw > 1 ? (j / (nw - 1)) * 2 - 1 : 0;
-              var lat = u * pWidth * widthProfile;
-              var cup = (1 - u * u) * 0.045 * radiusScale;
-              var cosA = Math.cos(baseAngle);
-              var sinA = Math.sin(baseAngle);
-              var lx = r * cosA - lat * sinA;
-              var lz = r * sinA + lat * cosA;
-              var ly = arch + cup + (isInner ? 0.025 : 0);
-
+              var lx = r * Math.cos(angle);
+              var lz = r * Math.sin(angle);
               var worldPos = vAdd(
                 origin,
-                vAdd(vScale(frame.right, lx), vAdd(vScale(frame.up, ly), vScale(frame.fwd, lz)))
+                vAdd(vScale(frame.right, lx), vAdd(vScale(frame.up, h), vScale(frame.fwd, lz)))
               );
-              var n = vNorm(vAdd(frame.up, vScale(vNorm([lx, 0.2, lz]), 0.35)));
-              var col;
-              if (s < 0.28) {
-                col = mixRgb(PALETTE.lilyDark, PALETTE.lilyMid, s / 0.28);
-              } else {
-                var edgeFade = smoothstep(0.35, 1.0, Math.abs(u));
-                col = mixRgb(PALETTE.lilyMid, PALETTE.lilyLight, clamp(edgeFade * 0.72 + (s - 0.5) * 0.7, 0, 1));
-              }
-              var ch = word[(j + i * 2 + k * 3) % wLen];
+              var n = vNorm(vSub(worldPos, vAdd(DOME_CENTER, [0, -0.35, 0])));
+              var tone = clamp(0.12 + 0.55 * q + 0.35 * s - 0.15 * edge, 0, 1);
+              var col = tone < 0.45
+                ? mixRgb(PALETTE.peonyDark, PALETTE.peonyMid, tone / 0.45)
+                : mixRgb(PALETTE.peonyMid, PALETTE.peonyLight, (tone - 0.45) / 0.55);
+              var ch = word[(j + i * 2 + k) % wLen];
               if (ch !== ' ') {
-                addParticle(worldPos, n, col, ch, 8.9, 'lily', 0.7 + s * 0.2);
+                addParticle(worldPos, n, col, ch, 8.7, 'peony', 0.68 + q * 0.2);
               }
             }
           }
         }
 
-        // Golden stamens
-        for (var sk = 0; sk < 6; sk++) {
-          var sa = (sk / 6) * Math.PI * 2 + 0.25;
-          for (var si = 1; si <= 4; si++) {
-            var st = si / 4;
-            var sx = Math.cos(sa) * 0.14 * st * radiusScale;
-            var sz = Math.sin(sa) * 0.14 * st * radiusScale;
-            var sy = (0.10 + 0.22 * st) * radiusScale;
-            var wp = vAdd(
-              origin,
-              vAdd(vScale(frame.right, sx), vAdd(vScale(frame.up, sy), vScale(frame.fwd, sz)))
-            );
-            var scol = si === 4 ? PALETTE.lilyGold : [224, 174, 68];
-            addParticle(wp, frame.up, scol, si === 4 ? '&' : 'l', 9.2, 'lily', 0.85);
-          }
+        // Golden peony center
+        for (var sk = 0; sk < 8; sk++) {
+          var sa = (sk / 8) * Math.PI * 2 + 0.2;
+          var sr = 0.065 * radiusScale;
+          var wp = vAdd(
+            origin,
+            vAdd(
+              vScale(frame.right, Math.cos(sa) * sr),
+              vAdd(vScale(frame.up, 0.22 * radiusScale), vScale(frame.fwd, Math.sin(sa) * sr))
+            )
+          );
+          addParticle(wp, frame.up, PALETTE.peonyGold, sk % 2 === 0 ? 'p' : 'o', 8.9, 'peony', 0.85);
         }
       }
 
@@ -789,9 +782,9 @@
         buildWrappingPaper();
         buildFoliage();
 
-        buildLily([0.02, 0.88, 0.42], [0.05, 0.68, 0.72], 1.12);
-        buildLily([-0.58, 0.96, 0.08], [-0.52, 0.72, 0.45], 0.98);
-        buildLily([0.56, 0.92, -0.05], [0.48, 0.75, 0.22], 0.95);
+        buildPeony([0.02, 0.88, 0.42], [0.05, 0.68, 0.72], 1.12);
+        buildPeony([-0.58, 0.96, 0.08], [-0.52, 0.72, 0.45], 0.98);
+        buildPeony([0.56, 0.92, -0.05], [0.48, 0.75, 0.22], 0.95);
 
         var roses = [
           { pos: [-0.42, 0.62, 0.66], axis: [-0.45, 0.55, 0.7], s: 1.0, v: 'pink' },
@@ -880,7 +873,7 @@
       var PRESETS = {
         full: { yaw: 0.22, pitch: 0.22, dist: null, target: [0, 0.12, 0] },
         roses: { yaw: -0.45, pitch: 0.30, dist: 1.75, target: [-0.36, 0.68, 0.56] },
-        lilies: { yaw: 0.08, pitch: 0.26, dist: 1.65, target: [0.02, 0.92, 0.42] },
+        peonies: { yaw: 0.08, pitch: 0.26, dist: 1.65, target: [0.02, 0.92, 0.42] },
         butterfly: { yaw: 0.15, pitch: 0.18, dist: 2.2, target: [0, 1.35, 0] },
         paper: { yaw: 0.12, pitch: 0.08, dist: 2.15, target: [0, -0.58, 0.32] }
       };

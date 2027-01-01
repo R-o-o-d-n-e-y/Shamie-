@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Fleurs Numériques — Pour Mon Amour</title>
+  <style>
+    /* Reset & Full-viewport mobile-safe base */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #08080c;
+      color: #f4eef0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    /* Full-screen 3D typographic canvas */
+    #bouquet-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      opacity: 0;
+      pointer-events: none;
+      touch-action: none;
+      cursor: grab;
+      transition: opacity 0.85s ease;
+    }
+    #bouquet-canvas.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #bouquet-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Subtle dark vignette for depth */
+    .vignette {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 45%, rgba(8, 8, 12, 0) 32%, rgba(4, 4, 8, 0.78) 100%);
+    }
+
+    /* Screen 1: Letter Overlay */
+    #letter-screen {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(16px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      background:
+        radial-gradient(circle at 50% 40%, rgba(232, 148, 174, 0.14) 0%, rgba(120, 56, 98, 0.05) 42%, rgba(8, 8, 12, 0.97) 78%);
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.65s ease, visibility 0.65s ease;
+    }
+    #letter-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .letter-card {
+      width: 100%;
+      max-width: 580px;
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      border-radius: 24px;
+      background: rgba(16, 15, 24, 0.78);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 206, 222, 0.22);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(232, 140, 172, 0.08);
+      overflow: hidden;
+      cursor: pointer;
+      transform: translateY(0) scale(1);
+      transition: transform 0.55s ease, border-color 0.25s ease;
+    }
+    #letter-screen.hidden .letter-card {
+      transform: translateY(18px) scale(0.96);
+    }
+    .letter-card:hover {
+      border-color: rgba(255, 206, 222, 0.42);
+    }
+
+    .letter-header {
+      padding: 20px 24px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .letter-header h1 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 22px;
+      font-weight: 400;
+      letter-spacing: 0.02em;
+      color: #ffdce7;
+    }
+
+    .letter-scroll {
+      padding: 18px 22px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 15px;
+      line-height: 1.72;
+      color: rgba(248, 242, 245, 0.92);
+      flex: 1 1 auto;
+    }
+    .letter-scroll p {
+      margin: 0 0 15px 0;
+    }
+    .letter-scroll p:last-child {
+      margin-bottom: 0;
+    }
+
+    .letter-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .letter-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .letter-scroll::-webkit-scrollbar-thumb {
+      background: rgba(232, 156, 176, 0.35);
+      border-radius: 10px;
+    }
+
+    .letter-footer {
+      padding: 14px 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(8, 8, 12, 0.38);
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .reveal-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 420px;
+      padding: 12px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 186, 208, 0.45);
+      background: linear-gradient(135deg, rgba(226, 98, 140, 0.32), rgba(168, 72, 132, 0.28));
+      color: #ffeaf0;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(232, 118, 156, 0.22);
+      transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+    .reveal-btn:hover, .reveal-btn:focus {
+      outline: none;
+      background: linear-gradient(135deg, rgba(236, 112, 154, 0.45), rgba(182, 84, 146, 0.42));
+      box-shadow: 0 0 28px rgba(232, 118, 156, 0.38);
+    }
+    .reveal-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Screen 2: Minimal Bouquet HUD */
+    .hud {
+      position: fixed;
+      z-index: 10;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.65s ease 0.25s;
+    }
+    .hud.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .hud-top-left {
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      max-width: 58%;
+      pointer-events: none;
+    }
+    .hud-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: rgba(255, 245, 248, 0.94);
+      letter-spacing: 0.01em;
+    }
+    .hud-sub {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: rgba(255, 232, 240, 0.55);
+    }
+
+    .hud-top-right {
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+    }
+
+    .glass-bar {
+      background: rgba(14, 14, 22, 0.72);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(255, 242, 246, 0.8);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+    .pill-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+    .pill-btn.active {
+      background: rgba(232, 140, 170, 0.26);
+      border-color: rgba(255, 186, 208, 0.55);
+      color: #ffe6ee;
+    }
+
+    .btn-letter {
+      padding: 8px 14px;
+      border-radius: 999px;
+      color: #ffe3ec;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid rgba(255, 190, 212, 0.35);
+    }
+    .btn-letter:hover {
+      background: rgba(232, 140, 170, 0.25);
+    }
+
+    /* Bottom controls bar */
+    .hud-bottom {
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      bottom: max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .hud-bottom.visible > * {
+      pointer-events: auto;
+    }
+
+    .preset-strip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      max-width: calc(100% - 90px);
+    }
+    .preset-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .zoom-group {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 4px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .zoom-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #f8eef1;
+      font-size: 18px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .zoom-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    @media (min-width: 640px) {
+      .letter-header {
+        padding: 24px 32px 16px;
+      }
+      .letter-header h1 {
+        font-size: 26px;
+      }
+      .letter-scroll {
+        padding: 22px 32px;
+        font-size: 16px;
+      }
+      .hud-title {
+        font-size: 17px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Full-screen 3D Typographic Canvas (hidden until letter is tapped) -->
+  <canvas id="bouquet-canvas"></canvas>
+
+  <!-- Subtle dark vignette -->
+  <div class="vignette"></div>
+
+  <!-- Screen 1: Initial Letter View -->
+  <div id="letter-screen" role="dialog" aria-modal="true" aria-labelledby="letter-heading">
+    <div id="letter-card" class="letter-card">
+      <div class="letter-header">
+        <h1 id="letter-heading">Mon amour ❤️</h1>
+      </div>
+
+      <div class="letter-scroll" id="letter-scroll">
+        <p>En cette fin d’année, je prends un moment pour repenser à tout ce que nous avons vécu ensemble. Nos rencontres, nos discussions, nos rires, nos petites aventures et tous ces moments qui, au fil du temps, sont devenus de précieux souvenirs pour moi.</p>
+
+        <p>Aujourd’hui encore, nous avons eu l’occasion d’ajouter un nouveau souvenir à notre histoire. Ce pique-nique, cette journée passée ensemble, les moments de partage, les conversations et les instants de complicité… Je garderai cette journée très longtemps dans ma mémoire. Je suis heureux d’avoir pu vivre tout cela avec toi et ta sœur. Ce sont parfois les moments les plus simples qui deviennent les souvenirs les plus précieux.</p>
+
+        <p>Je ne peux pas parler de cette année sans avoir une pensée pour ta maman. Je veux que tu saches qu’elle me manque énormément aussi. Je me souviens encore de la manière dont elle m’appelait « son garçon ». Ce petit surnom avait une signification particulière pour moi. Elle m’avait accordé une place et une affection que je n’oublierai jamais. Même si son absence est difficile à accepter, je garderai toujours les souvenirs que j’ai eus avec elle. Elle a compté dans ta vie, mais elle a également compté dans la mienne.</p>
+
+        <p>Mon cœur, je veux simplement que tu saches que je tiens énormément à toi. Je ne prétends pas avoir toujours les bons mots ni savoir comment rendre certaines journées plus faciles, mais je souhaite continuer à être présent, à t’écouter, à partager tes joies et à t’accompagner dans les moments plus compliqués.</p>
+
+        <p>J’espère que nous aurons encore beaucoup de journées comme celle d’aujourd’hui, de nouvelles découvertes, de nouvelles rencontres et de belles expériences à partager.</p>
+
+        <p>Merci d’être une partie de ma vie, mon cœur. Je chéris nos souvenirs, je n’oublie pas ceux qui ont compté pour nous et j’espère sincèrement que nous avons encore beaucoup de belles pages à écrire ensemble. Je t’aime beaucoup mon cœur. ❤️</p>
+      </div>
+
+      <div class="letter-footer">
+        <button id="btn-reveal" type="button" class="reveal-btn">
+          Appuie sur la lettre pour faire apparaître les fleurs ✨
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen 2: Bouquet HUD -->
+  <header id="hud-header" class="hud hud-top-left">
+    <h2 class="hud-title">Fleurs Numériques</h2>
+    <p class="hud-sub">Glisser : pivoter • Zoomer : pincer ou molette</p>
+  </header>
+
+  <div id="hud-top-right" class="hud hud-top-right">
+    <button id="btn-reread" type="button" class="glass-bar btn-letter">
+      Relire la lettre ❤️
+    </button>
+  </div>
+
+  <footer id="hud-bottom" class="hud hud-bottom">
+    <nav class="glass-bar preset-strip" aria-label="Angles du bouquet">
+      <button type="button" class="pill-btn active" data-preset="full">Bouquet</button>
+      <button type="button" class="pill-btn" data-preset="roses">Roses</button>
+      <button type="button" class="pill-btn" data-preset="lilies">Lys</button>
+      <button type="button" class="pill-btn" data-preset="butterfly">Papillon</button>
+      <button type="button" class="pill-btn" data-preset="paper">Papier</button>
+    </nav>
+
+    <div class="glass-bar zoom-group">
+      <button id="btn-zoom-out" type="button" class="zoom-btn" aria-label="Dézoomer">−</button>
+      <button id="btn-zoom-in" type="button" class="zoom-btn" aria-label="Zoomer">+</button>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var canvas = document.getElementById('bouquet-canvas');
+      var ctx = canvas.getContext('2d', { alpha: false });
+      var letterScreen = document.getElementById('letter-screen');
+      var letterCard = document.getElementById('letter-card');
+      var letterScroll = document.getElementById('letter-scroll');
+      var btnReveal = document.getElementById('btn-reveal');
+      var btnReread = document.getElementById('btn-reread');
+      var hudHeader = document.getElementById('hud-header');
+      var hudTopRight = document.getElementById('hud-top-right');
+      var hudBottom = document.getElementById('hud-bottom');
+      var btnZoomIn = document.getElementById('btn-zoom-in');
+      var btnZoomOut = document.getElementById('btn-zoom-out');
+      var presetButtons = document.querySelectorAll('.pill-btn[data-preset]');
+
+      var width = 0;
+      var height = 0;
+      var dpr = 1;
+      var baseDist = 4.9;
+
+      function resizeCanvas() {
+        try {
+          width = window.innerWidth || document.documentElement.clientWidth || 360;
+          height = window.innerHeight || document.documentElement.clientHeight || 640;
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.max(1, Math.floor(width * dpr));
+          canvas.height = Math.max(1, Math.floor(height * dpr));
+          canvas.style.width = width + 'px';
+          canvas.style.height = height + 'px';
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          // Keep bouquet nicely framed on both narrow portrait phones and wide desktop monitors
+          var aspect = width / Math.max(1, height);
+          baseDist = aspect < 0.8 ? 5.6 : (aspect < 1.2 ? 5.0 : 4.5);
+          if (activePreset === 'full') {
+            goal.dist = baseDist;
+          }
+        } catch (err) {
+          // Graceful fallback if resize runs during transient WebView state
+        }
+      }
+
+      // Vector helpers
+      function vAdd(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+      function vSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+      function vScale(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+      function vCross(a, b) {
+        return [
+          a[1] * b[2] - a[2] * b[1],
+          a[2] * b[0] - a[0] * b[2],
+          a[0] * b[1] - a[1] * b[0]
+        ];
+      }
+      function vNorm(a) {
+        var len = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1;
+        return [a[0] / len, a[1] / len, a[2] / len];
+      }
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function clamp(x, min, max) { return x < min ? min : (x > max ? max : x); }
+      function smoothstep(e0, e1, x) {
+        var t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      }
+      function mixRgb(c1, c2, t) {
+        return [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
+      }
+
+      function makeFrame(axis, spin) {
+        var up = vNorm(axis);
+        var ref = Math.abs(up[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        var right = vNorm(vCross(ref, up));
+        var fwd = vNorm(vCross(up, right));
+        if (spin) {
+          var cs = Math.cos(spin);
+          var sn = Math.sin(spin);
+          var r2 = vAdd(vScale(right, cs), vScale(fwd, sn));
+          var f2 = vAdd(vScale(right, -sn), vScale(fwd, cs));
+          right = r2;
+          fwd = f2;
+        }
+        return { right: right, up: up, fwd: fwd };
+      }
+
+      // Deterministic PRNG
+      var seed = 1337;
+      function rand() {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+
+      var PALETTE = {
+        bg: '#08080c',
+        roseDark: [120, 18, 42],
+        roseLight: [255, 198, 214],
+        roseCrimsonDark: [104, 12, 34],
+        roseCrimsonLight: [242, 92, 126],
+        lilyDark: [212, 168, 178],
+        lilyMid: [255, 224, 232],
+        lilyLight: [255, 250, 244],
+        lilyGold: [255, 208, 74],
+        leafDark: [20, 68, 48],
+        leafLight: [88, 164, 114],
+        paperDark: [138, 108, 86],
+        paperLight: [236, 218, 196],
+        ribbonDark: [176, 128, 108],
+        ribbonLight: [252, 236, 222],
+        morphoDark: [12, 38, 112],
+        morphoLight: [0, 212, 255]
+      };
+
+      var particles = [];
+      var DOME_CENTER = [0, 0.35, 0];
+
+      function addParticle(pos, normal, rgb, ch, size, group, orderVal) {
+        particles.push({
+          x: pos[0], y: pos[1], z: pos[2],
+          nx: normal[0], ny: normal[1], nz: normal[2],
+          r: Math.round(clamp(rgb[0], 0, 255)),
+          g: Math.round(clamp(rgb[1], 0, 255)),
+          b: Math.round(clamp(rgb[2], 0, 255)),
+          ch: ch,
+          size: size,
+          group: group,
+          orderVal: orderVal
+        });
+      }
+
+      // 1. Wrapping Paper Cone + Ribbon ("paper ")
+      function buildWrappingPaper() {
+        var word = 'paper ';
+        var wLen = word.length;
+        var layers = [
+          { yTop: 0.42, yBot: -1.48, rTop: 1.02, rBot: 0.24, corners: 7, foldAmp: 0.13, tint: 0 },
+          { yTop: 0.56, yBot: -1.40, rTop: 1.18, rBot: 0.28, corners: 8, foldAmp: 0.16, tint: 0.22 }
+        ];
+
+        for (var lIdx = 0; lIdx < layers.length; lIdx++) {
+          var layer = layers[lIdx];
+          var rows = 24;
+          var cols = 58;
+          for (var i = 0; i <= rows; i++) {
+            var v = i / rows;
+            var yBase = lerp(layer.yBot, layer.yTop, v);
+            var rBase = lerp(layer.rBot, layer.rTop, Math.pow(v, 0.92));
+            var waist = Math.exp(-Math.pow((yBase + 0.52) / 0.24, 2));
+            rBase -= waist * 0.08;
+
+            for (var j = 0; j < cols; j++) {
+              var u = j / cols;
+              var angle = u * Math.PI * 2 + lIdx * 0.35;
+              var cornerWave = Math.sin(angle * layer.corners + 0.8) * 0.5 + 0.5;
+              var rimFactor = smoothstep(0.45, 1.0, v);
+              var r = rBase + cornerWave * layer.foldAmp * rimFactor;
+              var y = yBase + Math.sin(angle * layer.corners * 0.5) * 0.07 * rimFactor;
+
+              if (lIdx === 1 && Math.sin(angle) < -0.15 && v > 0.72) continue;
+
+              var px = r * Math.cos(angle);
+              var pz = r * Math.sin(angle);
+              var normal = vNorm([
+                Math.cos(angle) + 0.2 * Math.cos(angle * layer.corners),
+                0.28,
+                Math.sin(angle) + 0.2 * Math.sin(angle * layer.corners)
+              ]);
+              var tone = clamp(0.18 + 0.52 * cornerWave * rimFactor + 0.3 * v + layer.tint, 0, 1);
+              var col = mixRgb(PALETTE.paperDark, PALETTE.paperLight, tone);
+              var ch = word[(j + i * 2) % wLen];
+              if (ch !== ' ') {
+                addParticle([px, y, pz], normal, col, ch, 8.6, 'paper', v * 0.52);
+              }
+            }
+          }
+        }
+
+        // Ribbon band & bow at waist
+        var bowY = -0.52;
+        var bandCols = 44;
+        for (var bi = 0; bi < 4; bi++) {
+          var by = bowY + (bi - 1.5) * 0.045;
+          for (var bj = 0; bj < bandCols; bj++) {
+            var ba = (bj / bandCols) * Math.PI * 2;
+            var br = 0.54 + Math.sin(ba * 4) * 0.015;
+            var bCol = mixRgb(PALETTE.ribbonDark, PALETTE.ribbonLight, 0.5 + 0.4 * Math.sin(ba + 1.2));
+            var bCh = word[(bj + bi) % wLen];
+            if (bCh !== ' ') {
+              addParticle([br * Math.cos(ba), by, br * Math.sin(ba)], vNorm([Math.cos(ba), 0.1, Math.sin(ba)]), bCol, bCh, 8.9, 'paper', 0.24);
+            }
+          }
+        }
+
+        var sides = [-1, 1];
+        for (var si = 0; si < sides.length; si++) {
+          var side = sides[si];
+          for (var li = 0; li < 16; li++) {
+            var t = li / 15;
+            var a = t * Math.PI * 2;
+            for (var w = -1; w <= 1; w++) {
+              var bx = side * (0.14 + Math.sin(a * 0.5) * 0.22);
+              var ly = bowY + Math.sin(a) * 0.11 + w * 0.025;
+              var bz = 0.58 + Math.sin(a * 0.5) * 0.11 + (w === 0 ? 0.02 : 0);
+              var lCol = mixRgb(PALETTE.ribbonDark, PALETTE.ribbonLight, 0.62 + 0.32 * Math.sin(a));
+              addParticle([bx, ly, bz], vNorm([bx * 0.6, ly - bowY, 0.9]), lCol, word[li % wLen].trim() || 'p', 9.0, 'paper', 0.25);
+            }
+          }
+          for (var k = 0; k < 12; k++) {
+            var kt = k / 11;
+            var tx = side * (0.06 + kt * 0.26 + Math.sin(kt * 4) * 0.03);
+            var ty = bowY - kt * 0.42;
+            var tz = 0.57 + Math.sin(kt * 3) * 0.05;
+            var tCol = mixRgb(PALETTE.ribbonDark, PALETTE.ribbonLight, 0.55 + 0.35 * (1 - kt));
+            addParticle([tx, ty, tz], [0, 0.2, 1], tCol, word[k % wLen].trim() || 'r', 8.8, 'paper', 0.2);
+          }
+        }
+      }
+
+      // 2. Roses ("rose ")
+      function buildRose(origin, axis, radiusScale, variant) {
+        var word = 'rose ';
+        var wLen = word.length;
+        var frame = makeFrame(axis, rand() * Math.PI * 2);
+        var GOLDEN = Math.PI * (3 - Math.sqrt(5));
+        var petals = 17;
+        var cDark = variant === 'crimson' ? PALETTE.roseCrimsonDark : PALETTE.roseDark;
+        var cLight = variant === 'crimson' ? PALETTE.roseCrimsonLight : PALETTE.roseLight;
+
+        for (var k = 0; k < petals; k++) {
+          var q = k / (petals - 1);
+          var reach = 0.30 * radiusScale * (0.65 + 0.55 * q);
+          var span = 1.15 + 0.65 * q;
+          var baseAngle = GOLDEN * k;
+          var ns = 6;
+          var na = Math.floor(8 + 6 * q);
+
+          for (var i = 0; i < ns; i++) {
+            var s = lerp(0.18, 1.0, i / (ns - 1));
+            for (var j = 0; j < na; j++) {
+              var u = na > 1 ? (j / (na - 1)) * 2 - 1 : 0;
+              var edge = 1 - u * u;
+              var curl = 0.55 * q * smoothstep(0.55, 1.0, s);
+              var r = reach * s * (0.55 + 0.45 * edge) + 0.05 * q * curl;
+              var h = radiusScale * (0.20 * (1 - q * 0.45) * s + 0.08 * edge * s - 0.09 * curl);
+              var angle = baseAngle + u * span * 0.52;
+
+              var lx = r * Math.cos(angle);
+              var lz = r * Math.sin(angle);
+              var worldPos = vAdd(
+                origin,
+                vAdd(vScale(frame.right, lx), vAdd(vScale(frame.up, h), vScale(frame.fwd, lz)))
+              );
+              var n = vNorm(vSub(worldPos, vAdd(DOME_CENTER, [0, -0.3, 0])));
+              var tone = clamp(0.18 + 0.72 * q * s + 0.25 * edge - 0.2 * (1 - s), 0, 1);
+              var col = mixRgb(cDark, cLight, tone);
+              var ch = word[(j + i * 2 + k) % wLen];
+              if (ch !== ' ') {
+                addParticle(worldPos, n, col, ch, 8.7, 'rose', 0.62 + q * 0.2);
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Lilies ("lily & bloom ")
+      function buildLily(origin, axis, radiusScale) {
+        var word = 'lily & bloom ';
+        var wLen = word.length;
+        var frame = makeFrame(axis, rand() * Math.PI * 2);
+        var petals = 6;
+
+        for (var k = 0; k < petals; k++) {
+          var isInner = k % 2 === 0;
+          var baseAngle = (k / petals) * Math.PI * 2;
+          var pLen = 0.68 * radiusScale * (isInner ? 1.0 : 0.94);
+          var pWidth = 0.23 * radiusScale * (isInner ? 1.08 : 0.92);
+          var ns = 12;
+          var nw = 6;
+
+          for (var i = 0; i < ns; i++) {
+            var s = i / (ns - 1);
+            var widthProfile = Math.sin(s * Math.PI) * (1 - 0.25 * s);
+            var r = pLen * s;
+            var arch = Math.sin(s * Math.PI * 0.85) * 0.24 * radiusScale - Math.pow(s, 3.0) * 0.22 * radiusScale;
+
+            for (var j = 0; j < nw; j++) {
+              var u = nw > 1 ? (j / (nw - 1)) * 2 - 1 : 0;
+              var lat = u * pWidth * widthProfile;
+              var cup = (1 - u * u) * 0.045 * radiusScale;
+              var cosA = Math.cos(baseAngle);
+              var sinA = Math.sin(baseAngle);
+              var lx = r * cosA - lat * sinA;
+              var lz = r * sinA + lat * cosA;
+              var ly = arch + cup + (isInner ? 0.025 : 0);
+
+              var worldPos = vAdd(
+                origin,
+                vAdd(vScale(frame.right, lx), vAdd(vScale(frame.up, ly), vScale(frame.fwd, lz)))
+              );
+              var n = vNorm(vAdd(frame.up, vScale(vNorm([lx, 0.2, lz]), 0.35)));
+              var col;
+              if (s < 0.28) {
+                col = mixRgb(PALETTE.lilyDark, PALETTE.lilyMid, s / 0.28);
+              } else {
+                var edgeFade = smoothstep(0.35, 1.0, Math.abs(u));
+                col = mixRgb(PALETTE.lilyMid, PALETTE.lilyLight, clamp(edgeFade * 0.72 + (s - 0.5) * 0.7, 0, 1));
+              }
+              var ch = word[(j + i * 2 + k * 3) % wLen];
+              if (ch !== ' ') {
+                addParticle(worldPos, n, col, ch, 8.9, 'lily', 0.7 + s * 0.2);
+              }
+            }
+          }
+        }
+
+        // Golden stamens
+        for (var sk = 0; sk < 6; sk++) {
+          var sa = (sk / 6) * Math.PI * 2 + 0.25;
+          for (var si = 1; si <= 4; si++) {
+            var st = si / 4;
+            var sx = Math.cos(sa) * 0.14 * st * radiusScale;
+            var sz = Math.sin(sa) * 0.14 * st * radiusScale;
+            var sy = (0.10 + 0.22 * st) * radiusScale;
+            var wp = vAdd(
+              origin,
+              vAdd(vScale(frame.right, sx), vAdd(vScale(frame.up, sy), vScale(frame.fwd, sz)))
+            );
+            var scol = si === 4 ? PALETTE.lilyGold : [224, 174, 68];
+            addParticle(wp, frame.up, scol, si === 4 ? '&' : 'l', 9.2, 'lily', 0.85);
+          }
+        }
+      }
+
+      // 4. Foliage & Stems ("leaf ")
+      function buildFoliage() {
+        var word = 'leaf ';
+        var wLen = word.length;
+        var leafCount = 22;
+
+        for (var k = 0; k < leafCount; k++) {
+          var angle = (k / leafCount) * Math.PI * 2 + rand() * 0.18;
+          var elev = 0.22 + (k % 3) * 0.14;
+          var baseOrigin = [
+            Math.cos(angle) * 0.88,
+            0.32 + (k % 2) * 0.12,
+            Math.sin(angle) * 0.88
+          ];
+          var axis = vNorm([Math.cos(angle) * 0.85, elev, Math.sin(angle) * 0.85]);
+          var frame = makeFrame(axis, 0);
+          var length = 0.52 + rand() * 0.24;
+
+          for (var i = 0; i < 9; i++) {
+            var s = i / 8;
+            var wMax = Math.sin(s * Math.PI) * 0.14;
+            for (var j = -1; j <= 1; j++) {
+              var wp = vAdd(
+                baseOrigin,
+                vAdd(
+                  vScale(frame.up, s * length),
+                  vAdd(vScale(frame.right, j * wMax), vScale(frame.fwd, -Math.pow(s, 2) * 0.12))
+                )
+              );
+              var n = vNorm([wp[0], 0.65, wp[2]]);
+              var col = mixRgb(PALETTE.leafDark, PALETTE.leafLight, 0.25 + 0.65 * s + (j === 0 ? 0.12 : 0));
+              var ch = word[(i + j + k + 3) % wLen];
+              if (ch !== ' ') {
+                addParticle(wp, n, col, ch, 8.3, 'leaf', 0.45 + s * 0.15);
+              }
+            }
+          }
+        }
+      }
+
+      function initBouquet() {
+        particles = [];
+        buildWrappingPaper();
+        buildFoliage();
+
+        buildLily([0.02, 0.88, 0.42], [0.05, 0.68, 0.72], 1.12);
+        buildLily([-0.58, 0.96, 0.08], [-0.52, 0.72, 0.45], 0.98);
+        buildLily([0.56, 0.92, -0.05], [0.48, 0.75, 0.22], 0.95);
+
+        var roses = [
+          { pos: [-0.42, 0.62, 0.66], axis: [-0.45, 0.55, 0.7], s: 1.0, v: 'pink' },
+          { pos: [0.46, 0.60, 0.62], axis: [0.45, 0.52, 0.72], s: 1.02, v: 'crimson' },
+          { pos: [0.0, 0.54, 0.82], axis: [0.0, 0.42, 0.9], s: 0.95, v: 'pink' },
+          { pos: [-0.82, 0.66, 0.34], axis: [-0.72, 0.58, 0.36], s: 0.98, v: 'crimson' },
+          { pos: [0.80, 0.64, 0.28], axis: [0.74, 0.55, 0.32], s: 0.96, v: 'pink' },
+          { pos: [-0.62, 0.68, -0.52], axis: [-0.55, 0.62, -0.52], s: 1.02, v: 'pink' },
+          { pos: [0.58, 0.66, -0.55], axis: [0.52, 0.60, -0.56], s: 1.0, v: 'crimson' },
+          { pos: [0.02, 0.72, -0.68], axis: [0.0, 0.65, -0.75], s: 1.05, v: 'pink' },
+          { pos: [-0.24, 1.18, -0.18], axis: [-0.22, 0.95, -0.18], s: 1.06, v: 'crimson' },
+          { pos: [0.28, 1.16, -0.14], axis: [0.24, 0.94, -0.12], s: 1.02, v: 'pink' },
+          { pos: [0.0, 1.24, 0.14], axis: [0.0, 0.98, 0.18], s: 0.94, v: 'pink' },
+          { pos: [-0.85, 0.58, -0.18], axis: [-0.82, 0.48, -0.18], s: 0.92, v: 'pink' },
+          { pos: [0.86, 0.56, -0.22], axis: [0.82, 0.45, -0.22], s: 0.92, v: 'crimson' }
+        ];
+        for (var i = 0; i < roses.length; i++) {
+          buildRose(roses[i].pos, roses[i].axis, roses[i].s, roses[i].v);
+        }
+      }
+
+      // 5. Blue Morpho Butterfly ("morpho & fly ")
+      function getButterfly(time) {
+        var word = 'morpho & fly ';
+        var wLen = word.length;
+        var out = [];
+        var orbitAngle = time * 0.46;
+        var cx = Math.cos(orbitAngle) * 1.18;
+        var cz = Math.sin(orbitAngle) * 0.92;
+        var cy = 1.48 + Math.sin(time * 1.8) * 0.16;
+        var heading = Math.atan2(Math.cos(orbitAngle) * 0.92, -Math.sin(orbitAngle) * 1.18);
+        var flap = Math.sin(time * 7.6) * 0.68 + 0.18;
+        var cosH = Math.cos(heading);
+        var sinH = Math.sin(heading);
+
+        function toWorld(lx, ly, lz) {
+          return [cx + lx * cosH + lz * sinH, cy + ly, cz - lx * sinH + lz * cosH];
+        }
+
+        var sides = [-1, 1];
+        for (var si = 0; si < sides.length; si++) {
+          var side = sides[si];
+          for (var i = 0; i <= 7; i++) {
+            var u = i / 7;
+            var maxChord = Math.sin(u * Math.PI * 0.88) * 0.28 + 0.05;
+            for (var j = -3; j <= 3; j++) {
+              var v = j / 3;
+              var wp = toWorld(side * Math.cos(flap) * u * 0.42, Math.sin(flap) * u * 0.42, v * maxChord);
+              var edge = smoothstep(0.68, 1.0, u) * 0.65 + smoothstep(0.72, 1.0, Math.abs(v)) * 0.35;
+              var col = mixRgb(PALETTE.morphoLight, PALETTE.morphoDark, clamp(edge, 0, 1));
+              var ch = word[(i + j + 6) % wLen];
+              if (ch !== ' ') {
+                out.push({
+                  x: wp[0], y: wp[1], z: wp[2],
+                  nx: 0, ny: 1, nz: 0,
+                  r: Math.round(col[0]), g: Math.round(col[1]), b: Math.round(col[2]),
+                  ch: ch, size: 9.8, group: 'butterfly', orderVal: 0.88
+                });
+              }
+            }
+          }
+        }
+        for (var b = -3; b <= 3; b++) {
+          var bp = toWorld(0, 0, b * 0.055);
+          out.push({
+            x: bp[0], y: bp[1], z: bp[2],
+            nx: 0, ny: 1, nz: 0,
+            r: 40, g: 138, b: 230,
+            ch: b % 2 === 0 ? 'm' : 'o', size: 8.6, group: 'butterfly', orderVal: 0.88
+          });
+        }
+        return { particles: out, center: [cx, cy, cz] };
+      }
+
+      initBouquet();
+
+      // Camera & State
+      var camera = { yaw: 0.24, pitch: 0.22, dist: 5.0, target: [0, 0.12, 0] };
+      var goal = { yaw: 0.24, pitch: 0.22, dist: 5.0, target: [0, 0.12, 0] };
+      var activePreset = 'full';
+      var bouquetVisible = false;
+      var simTime = 0;
+      var introProgress = 0;
+      var lastTime = 0;
+
+      var PRESETS = {
+        full: { yaw: 0.22, pitch: 0.22, dist: null, target: [0, 0.12, 0] },
+        roses: { yaw: -0.45, pitch: 0.30, dist: 1.75, target: [-0.36, 0.68, 0.56] },
+        lilies: { yaw: 0.08, pitch: 0.26, dist: 1.65, target: [0.02, 0.92, 0.42] },
+        butterfly: { yaw: 0.15, pitch: 0.18, dist: 2.2, target: [0, 1.35, 0] },
+        paper: { yaw: 0.12, pitch: 0.08, dist: 2.15, target: [0, -0.58, 0.32] }
+      };
+
+      function applyPreset(name) {
+        var p = PRESETS[name];
+        if (!p) return;
+        activePreset = name;
+        goal.yaw = p.yaw;
+        goal.pitch = p.pitch;
+        goal.dist = p.dist !== null ? p.dist : baseDist;
+        goal.target = [p.target[0], p.target[1], p.target[2]];
+        for (var i = 0; i < presetButtons.length; i++) {
+          var btn = presetButtons[i];
+          btn.classList.toggle('active', btn.getAttribute('data-preset') === name);
+        }
+      }
+
+      for (var pi = 0; pi < presetButtons.length; pi++) {
+        presetButtons[pi].addEventListener('click', function () {
+          applyPreset(this.getAttribute('data-preset'));
+        });
+      }
+
+      btnZoomIn.addEventListener('click', function () {
+        goal.dist = clamp(goal.dist * 0.78, 1.05, 8.8);
+      });
+      btnZoomOut.addEventListener('click', function () {
+        goal.dist = clamp(goal.dist * 1.28, 1.05, 8.8);
+      });
+
+      // Screen transitions
+      function showBouquet() {
+        resizeCanvas();
+        if (!bouquetVisible) {
+          bouquetVisible = true;
+          introProgress = 0;
+          lastTime = (window.performance && performance.now) ? performance.now() : Date.now();
+        }
+        letterScreen.classList.add('hidden');
+        canvas.classList.add('visible');
+        hudHeader.classList.add('visible');
+        hudTopRight.classList.add('visible');
+        hudBottom.classList.add('visible');
+      }
+
+      function showLetter() {
+        letterScreen.classList.remove('hidden');
+        canvas.classList.remove('visible');
+        hudHeader.classList.remove('visible');
+        hudTopRight.classList.remove('visible');
+        hudBottom.classList.remove('visible');
+      }
+
+      // Tap button or letter card (avoid triggering accidentally while scrolling the text)
+      btnReveal.addEventListener('click', function (e) {
+        e.stopPropagation();
+        showBouquet();
+      });
+
+      var touchStartY = 0;
+      var touchMoved = false;
+      letterScroll.addEventListener('touchstart', function (e) {
+        if (e.touches && e.touches.length === 1) {
+          touchStartY = e.touches[0].clientY;
+          touchMoved = false;
+        }
+      }, { passive: true });
+      letterScroll.addEventListener('touchmove', function (e) {
+        if (e.touches && e.touches.length === 1 && Math.abs(e.touches[0].clientY - touchStartY) > 10) {
+          touchMoved = true;
+        }
+      }, { passive: true });
+      letterCard.addEventListener('click', function () {
+        if (!touchMoved) showBouquet();
+      });
+      letterScreen.addEventListener('click', function (e) {
+        if (e.target === letterScreen) showBouquet();
+      });
+
+      btnReread.addEventListener('click', showLetter);
+
+      // Orbit & Pinch Zoom Controls
+      var isDragging = false;
+      var lastX = 0;
+      var lastY = 0;
+      var lastPinchDist = null;
+
+      canvas.addEventListener('mousedown', function (e) {
+        isDragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+      window.addEventListener('mousemove', function (e) {
+        if (!isDragging) return;
+        var dx = e.clientX - lastX;
+        var dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        goal.yaw -= dx * 0.0065;
+        goal.pitch = clamp(goal.pitch + dy * 0.0055, -0.55, 1.25);
+      });
+      window.addEventListener('mouseup', function () {
+        isDragging = false;
+      });
+
+      canvas.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        var factor = e.deltaY > 0 ? 1.12 : 0.89;
+        goal.dist = clamp(goal.dist * factor, 1.05, 8.8);
+      }, { passive: false });
+
+      canvas.addEventListener('touchstart', function (e) {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          isDragging = false;
+          var dx = e.touches[0].clientX - e.touches[1].clientX;
+          var dy = e.touches[0].clientY - e.touches[1].clientY;
+          lastPinchDist = Math.sqrt(dx * dx + dy * dy);
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', function (e) {
+        if (e.touches.length === 1 && isDragging) {
+          e.preventDefault();
+          var dx = e.touches[0].clientX - lastX;
+          var dy = e.touches[0].clientY - lastY;
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+          goal.yaw -= dx * 0.0075;
+          goal.pitch = clamp(goal.pitch + dy * 0.0065, -0.55, 1.25);
+        } else if (e.touches.length === 2 && lastPinchDist !== null) {
+          e.preventDefault();
+          var px = e.touches[0].clientX - e.touches[1].clientX;
+          var py = e.touches[0].clientY - e.touches[1].clientY;
+          var dist = Math.sqrt(px * px + py * py);
+          goal.dist = clamp(goal.dist * (lastPinchDist / (dist || 1)), 1.05, 8.8);
+          lastPinchDist = dist;
+        }
+      }, { passive: false });
+
+      window.addEventListener('touchend', function () {
+        isDragging = false;
+        lastPinchDist = null;
+      });
+
+      // Render Loop
+      var lightDir = vNorm([0.45, 0.72, 0.65]);
+      var raf = window.requestAnimationFrame || function (cb) { return window.setTimeout(function () { cb(Date.now()); }, 16); };
+
+      function render(now) {
+        if (!now) now = Date.now();
+        var dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0.016;
+        lastTime = now;
+
+        if (!bouquetVisible) {
+          raf(render);
+          return;
+        }
+
+        simTime += dt;
+        if (!isDragging && activePreset === 'full') {
+          goal.yaw += dt * 0.14;
+        }
+        if (introProgress < 1) {
+          introProgress = Math.min(1, introProgress + dt * 0.62);
+        }
+
+        var butterfly = getButterfly(simTime);
+        if (activePreset === 'butterfly' && !isDragging) {
+          goal.target[0] = lerp(goal.target[0], butterfly.center[0], 0.08);
+          goal.target[1] = lerp(goal.target[1], butterfly.center[1], 0.08);
+          goal.target[2] = lerp(goal.target[2], butterfly.center[2], 0.08);
+        }
+
+        var damp = 1 - Math.exp(-dt * 6.5);
+        camera.yaw = lerp(camera.yaw, goal.yaw, damp);
+        camera.pitch = lerp(camera.pitch, goal.pitch, damp);
+        camera.dist = lerp(camera.dist, goal.dist, damp);
+        camera.target[0] = lerp(camera.target[0], goal.target[0], damp);
+        camera.target[1] = lerp(camera.target[1], goal.target[1], damp);
+        camera.target[2] = lerp(camera.target[2], goal.target[2], damp);
+
+        ctx.fillStyle = PALETTE.bg;
+        ctx.fillRect(0, 0, width, height);
+
+        var cy = Math.cos(camera.yaw);
+        var sy = Math.sin(camera.yaw);
+        var cp = Math.cos(camera.pitch);
+        var sp = Math.sin(camera.pitch);
+
+        var camPos = [
+          camera.target[0] + camera.dist * cp * sy,
+          camera.target[1] + camera.dist * sp,
+          camera.target[2] + camera.dist * cp * cy
+        ];
+        var fwd = vNorm(vSub(camera.target, camPos));
+        var right = vNorm(vCross(fwd, [0, 1, 0]));
+        var up = vCross(right, fwd);
+
+        var focal = Math.min(width, height) * 0.90;
+        var halfW = width * 0.5;
+        var halfH = height * 0.5;
+
+        var projected = [];
+
+        function projectList(list) {
+          for (var i = 0; i < list.length; i++) {
+            var p = list[i];
+            if (p.orderVal > introProgress * 1.15) continue;
+
+            var dx = p.x - camPos[0];
+            var dy = p.y - camPos[1];
+            var dz = p.z - camPos[2];
+
+            var zCam = dx * fwd[0] + dy * fwd[1] + dz * fwd[2];
+            if (zCam <= 0.18) continue;
+
+            var xCam = dx * right[0] + dy * right[1] + dz * right[2];
+            var yCam = dx * up[0] + dy * up[1] + dz * up[2];
+            var scale = focal / zCam;
+            var sx = halfW + xCam * scale;
+            var syPos = halfH - yCam * scale;
+
+            if (sx < -24 || sx > width + 24 || syPos < -24 || syPos > height + 24) continue;
+
+            var ndl = clamp(p.nx * lightDir[0] + p.ny * lightDir[1] + p.nz * lightDir[2], 0, 1);
+            var shade = p.group === 'butterfly' ? 1.14 : (0.60 + 0.52 * ndl);
+            var fontSize = clamp((p.size * scale) / 145, 5.5, 22);
+            var alpha = clamp(smoothstep(0, 0.25, introProgress * 1.2 - p.orderVal), 0, 1);
+
+            projected.push({
+              sx: sx,
+              sy: syPos,
+              z: zCam,
+              ch: p.ch,
+              size: fontSize,
+              r: Math.min(255, Math.round(p.r * shade)),
+              g: Math.min(255, Math.round(p.g * shade)),
+              b: Math.min(255, Math.round(p.b * shade)),
+              a: alpha
+            });
+          }
+        }
+
+        projectList(particles);
+        projectList(butterfly.particles);
+
+        projected.sort(function (a, b) { return b.z - a.z; });
+
+        // Soft ambient glow behind bouquet
+        var glowGrad = ctx.createRadialGradient(halfW, halfH - 16, 10, halfW, halfH - 16, Math.min(width, height) * 0.44);
+        glowGrad.addColorStop(0, 'rgba(255, 120, 165, 0.08)');
+        glowGrad.addColorStop(0.55, 'rgba(140, 88, 180, 0.03)');
+        glowGrad.addColorStop(1, 'rgba(8, 8, 12, 0)');
+        ctx.fillStyle = glowGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        var lastFontPx = -1;
+        for (var j = 0; j < projected.length; j++) {
+          var item = projected[j];
+          var fontPx = Math.round(item.size * 2) / 2;
+          if (fontPx !== lastFontPx) {
+            ctx.font = '600 ' + fontPx + 'px Menlo, Monaco, "Courier New", monospace';
+            lastFontPx = fontPx;
+          }
+          ctx.fillStyle = 'rgba(' + item.r + ',' + item.g + ',' + item.b + ',' + item.a.toFixed(2) + ')';
+          ctx.fillText(item.ch, item.sx, item.sy);
+        }
+
+        raf(render);
+      }
+
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('orientationchange', function () {
+        setTimeout(resizeCanvas, 120);
+      });
+      raf(render);
+    })();
+  </script>
+</body>
+</html>

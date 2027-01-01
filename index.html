@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Fleurs Numériques — Pour Mon Amour</title>
+  <title>Fleurs Numériques — Shamar</title>
   <style>
     /* Reset & Full-viewport mobile-safe base */
     *, *::before, *::after {
@@ -386,7 +386,7 @@
 
   <!-- Screen 2: Bouquet HUD -->
   <header id="hud-header" class="hud hud-top-left">
-    <h2 class="hud-title">Fleurs Numériques</h2>
+    <h2 class="hud-title">Fleurs Numériques — Shamar</h2>
     <p class="hud-sub">Glisser : pivoter • Zoomer : pincer ou molette</p>
   </header>
 
@@ -401,6 +401,7 @@
       <button type="button" class="pill-btn active" data-preset="full">Bouquet</button>
       <button type="button" class="pill-btn" data-preset="roses">Roses</button>
       <button type="button" class="pill-btn" data-preset="peonies">Pivoines</button>
+      <button type="button" class="pill-btn" data-preset="bear">Nounours</button>
       <button type="button" class="pill-btn" data-preset="butterfly">Papillon</button>
       <button type="button" class="pill-btn" data-preset="paper">Papier</button>
     </nav>
@@ -414,6 +415,9 @@
   <script>
     (function () {
       'use strict';
+
+      var NAME_WORD = 'Shamar ';
+      var NAME_CHARS = ['S', 'h', 'a', 'm', 'a', 'r'];
 
       var canvas = document.getElementById('bouquet-canvas');
       var ctx = canvas.getContext('2d', { alpha: false });
@@ -432,9 +436,8 @@
       var width = 0;
       var height = 0;
       var dpr = 1;
-      var baseDist = 4.9;
+      var baseDist = 5.4;
 
-      // Resize canvas with DPR scaling and responsive camera framing
       function resizeCanvas() {
         try {
           width = window.innerWidth || document.documentElement.clientWidth || 360;
@@ -446,9 +449,8 @@
           canvas.style.height = height + 'px';
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-          // Keep bouquet nicely framed on both narrow portrait phones and wide desktop monitors
           var aspect = width / Math.max(1, height);
-          baseDist = aspect < 0.8 ? 5.6 : (aspect < 1.2 ? 5.0 : 4.5);
+          baseDist = aspect < 0.8 ? 6.4 : (aspect < 1.2 ? 5.6 : 5.0);
           if (activePreset === 'full') {
             goal.dist = baseDist;
           }
@@ -522,11 +524,22 @@
         ribbonDark: [176, 128, 108],
         ribbonLight: [252, 236, 222],
         morphoDark: [12, 38, 112],
-        morphoLight: [0, 212, 255]
+        morphoLight: [0, 212, 255],
+        bearDark: [96, 56, 34],
+        bearMid: [152, 98, 62],
+        bearLight: [198, 146, 108],
+        bearSnout: [238, 206, 178],
+        bearNose: [36, 20, 16],
+        bearHeart: [242, 92, 136]
       };
 
       var particles = [];
       var DOME_CENTER = [0, 0.35, 0];
+
+      function nextShamarChar(idx) {
+        var ch = NAME_WORD[idx % NAME_WORD.length];
+        return ch === ' ' ? NAME_CHARS[idx % NAME_CHARS.length] : ch;
+      }
 
       function addParticle(pos, normal, rgb, ch, size, group, orderVal) {
         particles.push({
@@ -542,10 +555,8 @@
         });
       }
 
-      // 1. Wrapping Paper Cone + Ribbon ("paper ")
+      // 1. Wrapping Paper Cone + Ribbon ("Shamar ")
       function buildWrappingPaper() {
-        var word = 'paper ';
-        var wLen = word.length;
         var layers = [
           { yTop: 0.42, yBot: -1.48, rTop: 1.02, rBot: 0.24, corners: 7, foldAmp: 0.13, tint: 0 },
           { yTop: 0.56, yBot: -1.40, rTop: 1.18, rBot: 0.28, corners: 8, foldAmp: 0.16, tint: 0.22 }
@@ -581,10 +592,7 @@
               ]);
               var tone = clamp(0.18 + 0.52 * cornerWave * rimFactor + 0.3 * v + layer.tint, 0, 1);
               var col = mixRgb(PALETTE.paperDark, PALETTE.paperLight, tone);
-              var ch = word[(j + i * 2) % wLen];
-              if (ch !== ' ') {
-                addParticle([px, y, pz], normal, col, ch, 8.6, 'paper', v * 0.52);
-              }
+              addParticle([px, y, pz], normal, col, nextShamarChar(j + i * 2), 8.6, 'paper', v * 0.52);
             }
           }
         }
@@ -598,10 +606,7 @@
             var ba = (bj / bandCols) * Math.PI * 2;
             var br = 0.54 + Math.sin(ba * 4) * 0.015;
             var bCol = mixRgb(PALETTE.ribbonDark, PALETTE.ribbonLight, 0.5 + 0.4 * Math.sin(ba + 1.2));
-            var bCh = word[(bj + bi) % wLen];
-            if (bCh !== ' ') {
-              addParticle([br * Math.cos(ba), by, br * Math.sin(ba)], vNorm([Math.cos(ba), 0.1, Math.sin(ba)]), bCol, bCh, 8.9, 'paper', 0.24);
-            }
+            addParticle([br * Math.cos(ba), by, br * Math.sin(ba)], vNorm([Math.cos(ba), 0.1, Math.sin(ba)]), bCol, nextShamarChar(bj + bi), 8.9, 'paper', 0.24);
           }
         }
 
@@ -616,7 +621,7 @@
               var ly = bowY + Math.sin(a) * 0.11 + w * 0.025;
               var bz = 0.58 + Math.sin(a * 0.5) * 0.11 + (w === 0 ? 0.02 : 0);
               var lCol = mixRgb(PALETTE.ribbonDark, PALETTE.ribbonLight, 0.62 + 0.32 * Math.sin(a));
-              addParticle([bx, ly, bz], vNorm([bx * 0.6, ly - bowY, 0.9]), lCol, word[li % wLen].trim() || 'p', 9.0, 'paper', 0.25);
+              addParticle([bx, ly, bz], vNorm([bx * 0.6, ly - bowY, 0.9]), lCol, nextShamarChar(li + w + 2), 9.0, 'paper', 0.25);
             }
           }
           for (var k = 0; k < 12; k++) {
@@ -625,15 +630,13 @@
             var ty = bowY - kt * 0.42;
             var tz = 0.57 + Math.sin(kt * 3) * 0.05;
             var tCol = mixRgb(PALETTE.ribbonDark, PALETTE.ribbonLight, 0.55 + 0.35 * (1 - kt));
-            addParticle([tx, ty, tz], [0, 0.2, 1], tCol, word[k % wLen].trim() || 'r', 8.8, 'paper', 0.2);
+            addParticle([tx, ty, tz], [0, 0.2, 1], tCol, nextShamarChar(k), 8.8, 'paper', 0.2);
           }
         }
       }
 
-      // 2. Roses ("rose ")
+      // 2. Roses ("Shamar ")
       function buildRose(origin, axis, radiusScale, variant) {
-        var word = 'rose ';
-        var wLen = word.length;
         var frame = makeFrame(axis, rand() * Math.PI * 2);
         var GOLDEN = Math.PI * (3 - Math.sqrt(5));
         var petals = 17;
@@ -667,19 +670,14 @@
               var n = vNorm(vSub(worldPos, vAdd(DOME_CENTER, [0, -0.3, 0])));
               var tone = clamp(0.18 + 0.72 * q * s + 0.25 * edge - 0.2 * (1 - s), 0, 1);
               var col = mixRgb(cDark, cLight, tone);
-              var ch = word[(j + i * 2 + k) % wLen];
-              if (ch !== ' ') {
-                addParticle(worldPos, n, col, ch, 8.7, 'rose', 0.62 + q * 0.2);
-              }
+              addParticle(worldPos, n, col, nextShamarChar(j + i * 2 + k), 8.7, 'rose', 0.62 + q * 0.2);
             }
           }
         }
       }
 
-      // 3. Peonies ("pivoine ")
+      // 3. Peonies ("Shamar ")
       function buildPeony(origin, axis, radiusScale) {
-        var word = 'pivoine ';
-        var wLen = word.length;
         var frame = makeFrame(axis, rand() * Math.PI * 2);
         var GOLDEN = Math.PI * (3 - Math.sqrt(5));
         var petals = 24;
@@ -714,10 +712,7 @@
               var col = tone < 0.45
                 ? mixRgb(PALETTE.peonyDark, PALETTE.peonyMid, tone / 0.45)
                 : mixRgb(PALETTE.peonyMid, PALETTE.peonyLight, (tone - 0.45) / 0.55);
-              var ch = word[(j + i * 2 + k) % wLen];
-              if (ch !== ' ') {
-                addParticle(worldPos, n, col, ch, 8.7, 'peony', 0.68 + q * 0.2);
-              }
+              addParticle(worldPos, n, col, nextShamarChar(j + i * 2 + k), 8.7, 'peony', 0.68 + q * 0.2);
             }
           }
         }
@@ -733,14 +728,12 @@
               vAdd(vScale(frame.up, 0.22 * radiusScale), vScale(frame.fwd, Math.sin(sa) * sr))
             )
           );
-          addParticle(wp, frame.up, PALETTE.peonyGold, sk % 2 === 0 ? 'p' : 'o', 8.9, 'peony', 0.85);
+          addParticle(wp, frame.up, PALETTE.peonyGold, nextShamarChar(sk), 8.9, 'peony', 0.85);
         }
       }
 
-      // 4. Foliage & Stems ("leaf ")
+      // 4. Foliage & Stems ("Shamar ")
       function buildFoliage() {
-        var word = 'leaf ';
-        var wLen = word.length;
         var leafCount = 22;
 
         for (var k = 0; k < leafCount; k++) {
@@ -768,12 +761,109 @@
               );
               var n = vNorm([wp[0], 0.65, wp[2]]);
               var col = mixRgb(PALETTE.leafDark, PALETTE.leafLight, 0.25 + 0.65 * s + (j === 0 ? 0.12 : 0));
-              var ch = word[(i + j + k + 3) % wLen];
-              if (ch !== ' ') {
-                addParticle(wp, n, col, ch, 8.3, 'leaf', 0.45 + s * 0.15);
-              }
+              addParticle(wp, n, col, nextShamarChar(i + j + k + 3), 8.3, 'leaf', 0.45 + s * 0.15);
             }
           }
+        }
+      }
+
+      // 5. Cute 3D Brown Teddy Bear ("Shamar ") sitting beside the bouquet
+      function addEllipsoidParticles(center, rx, ry, rz, latSteps, lonSteps, rgbFn, size, group, orderVal, idxOffset) {
+        var idx = idxOffset || 0;
+        for (var i = 0; i <= latSteps; i++) {
+          var v = i / latSteps;
+          var phi = v * Math.PI;
+          var sinPhi = Math.sin(phi);
+          var cosPhi = Math.cos(phi);
+          for (var j = 0; j < lonSteps; j++) {
+            var u = j / lonSteps;
+            var theta = u * Math.PI * 2;
+            var lx = rx * sinPhi * Math.cos(theta);
+            var ly = ry * cosPhi;
+            var lz = rz * sinPhi * Math.sin(theta);
+            var wp = [center[0] + lx, center[1] + ly, center[2] + lz];
+            var n = vNorm([lx / (rx || 1), ly / (ry || 1), lz / (rz || 1)]);
+            var col = rgbFn(lx, ly, lz, u, v);
+            addParticle(wp, n, col, nextShamarChar(idx++), size, group, orderVal);
+          }
+        }
+        return idx;
+      }
+
+      function buildTeddyBear() {
+        var bx = 1.68;
+        var by = -0.78;
+        var bz = 0.26;
+        var cIdx = 0;
+
+        // Plump body
+        cIdx = addEllipsoidParticles([bx, by, bz], 0.44, 0.50, 0.40, 12, 22, function (lx, ly, lz, u, v) {
+          var belly = Math.max(0, 1 - (lx * lx) / 0.06 - ((ly + 0.05) * (ly + 0.05)) / 0.08) * (lz > 0.24 ? 1 : 0);
+          var base = mixRgb(PALETTE.bearDark, PALETTE.bearMid, clamp(0.35 + 0.5 * (1 - v) + 0.25 * Math.cos(u * Math.PI * 2), 0, 1));
+          return mixRgb(base, PALETTE.bearLight, belly * 0.65);
+        }, 8.8, 'bear', 0.25, cIdx);
+
+        // Head
+        var hy = by + 0.78;
+        cIdx = addEllipsoidParticles([bx, hy, bz + 0.03], 0.37, 0.35, 0.35, 11, 20, function (lx, ly, lz, u, v) {
+          return mixRgb(PALETTE.bearDark, PALETTE.bearLight, clamp(0.32 + 0.6 * (1 - v) + 0.2 * Math.sin(u * Math.PI * 2), 0, 1));
+        }, 8.9, 'bear', 0.42, cIdx);
+
+        // Ears + soft inner tint
+        var earSides = [-1, 1];
+        for (var es = 0; es < earSides.length; es++) {
+          var side = earSides[es];
+          var ex = bx + side * 0.29;
+          var ey = hy + 0.28;
+          cIdx = addEllipsoidParticles([ex, ey, bz + 0.02], 0.135, 0.135, 0.11, 7, 12, function (lx, ly, lz) {
+            return lz > 0.04 ? PALETTE.bearSnout : PALETTE.bearMid;
+          }, 8.5, 'bear', 0.5, cIdx);
+        }
+
+        // Snout
+        cIdx = addEllipsoidParticles([bx, hy - 0.04, bz + 0.34], 0.14, 0.105, 0.11, 6, 12, function () {
+          return PALETTE.bearSnout;
+        }, 8.6, 'bear', 0.52, cIdx);
+
+        // Nose
+        addParticle([bx, hy - 0.01, bz + 0.45], [0, 0.2, 1], PALETTE.bearNose, 'S', 9.4, 'bear', 0.54);
+
+        // Eyes
+        addParticle([bx - 0.13, hy + 0.08, bz + 0.34], [0, 0.25, 1], PALETTE.bearNose, 'h', 9.5, 'bear', 0.54);
+        addParticle([bx + 0.13, hy + 0.08, bz + 0.34], [0, 0.25, 1], PALETTE.bearNose, 'a', 9.5, 'bear', 0.54);
+
+        // Arms
+        for (var as = 0; as < earSides.length; as++) {
+          var aSide = earSides[as];
+          cIdx = addEllipsoidParticles([bx + aSide * 0.44, by + 0.14, bz + 0.14], 0.14, 0.28, 0.14, 8, 12, function () {
+            return PALETTE.bearMid;
+          }, 8.6, 'bear', 0.35, cIdx);
+        }
+
+        // Legs / paws
+        for (var ls = 0; ls < earSides.length; ls++) {
+          var lSide = earSides[ls];
+          cIdx = addEllipsoidParticles([bx + lSide * 0.25, by - 0.46, bz + 0.24], 0.17, 0.15, 0.24, 8, 12, function () {
+            return PALETTE.bearLight;
+          }, 8.7, 'bear', 0.16, cIdx);
+        }
+
+        // Small heart on chest
+        var heartPts = [
+          [0, 0.06], [-0.05, 0.11], [0.05, 0.11],
+          [-0.08, 0.04], [0, 0.01], [0.08, 0.04],
+          [-0.04, -0.05], [0.04, -0.05], [0, -0.11]
+        ];
+        for (var hp = 0; hp < heartPts.length; hp++) {
+          addParticle(
+            [bx + heartPts[hp][0], by + 0.08 + heartPts[hp][1], bz + 0.41],
+            [0, 0.1, 1],
+            PALETTE.bearHeart,
+            nextShamarChar(hp),
+            9.2,
+            'bear',
+            0.38
+          );
         }
       }
 
@@ -781,6 +871,7 @@
         particles = [];
         buildWrappingPaper();
         buildFoliage();
+        buildTeddyBear();
 
         buildPeony([0.02, 0.88, 0.42], [0.05, 0.68, 0.72], 1.12);
         buildPeony([-0.58, 0.96, 0.08], [-0.52, 0.72, 0.45], 0.98);
@@ -806,10 +897,8 @@
         }
       }
 
-      // 5. Blue Morpho Butterfly ("morpho & fly ")
+      // 6. Blue Morpho Butterfly ("Shamar ")
       function getButterfly(time) {
-        var word = 'morpho & fly ';
-        var wLen = word.length;
         var out = [];
         var orbitAngle = time * 0.46;
         var cx = Math.cos(orbitAngle) * 1.18;
@@ -835,15 +924,12 @@
               var wp = toWorld(side * Math.cos(flap) * u * 0.42, Math.sin(flap) * u * 0.42, v * maxChord);
               var edge = smoothstep(0.68, 1.0, u) * 0.65 + smoothstep(0.72, 1.0, Math.abs(v)) * 0.35;
               var col = mixRgb(PALETTE.morphoLight, PALETTE.morphoDark, clamp(edge, 0, 1));
-              var ch = word[(i + j + 6) % wLen];
-              if (ch !== ' ') {
-                out.push({
-                  x: wp[0], y: wp[1], z: wp[2],
-                  nx: 0, ny: 1, nz: 0,
-                  r: Math.round(col[0]), g: Math.round(col[1]), b: Math.round(col[2]),
-                  ch: ch, size: 9.8, group: 'butterfly', orderVal: 0.88
-                });
-              }
+              out.push({
+                x: wp[0], y: wp[1], z: wp[2],
+                nx: 0, ny: 1, nz: 0,
+                r: Math.round(col[0]), g: Math.round(col[1]), b: Math.round(col[2]),
+                ch: nextShamarChar(i + j + 6), size: 9.8, group: 'butterfly', orderVal: 0.88
+              });
             }
           }
         }
@@ -853,7 +939,7 @@
             x: bp[0], y: bp[1], z: bp[2],
             nx: 0, ny: 1, nz: 0,
             r: 40, g: 138, b: 230,
-            ch: b % 2 === 0 ? 'm' : 'o', size: 8.6, group: 'butterfly', orderVal: 0.88
+            ch: nextShamarChar(b + 6), size: 8.6, group: 'butterfly', orderVal: 0.88
           });
         }
         return { particles: out, center: [cx, cy, cz] };
@@ -862,8 +948,8 @@
       initBouquet();
 
       // Camera & State
-      var camera = { yaw: 0.24, pitch: 0.22, dist: 5.0, target: [0, 0.12, 0] };
-      var goal = { yaw: 0.24, pitch: 0.22, dist: 5.0, target: [0, 0.12, 0] };
+      var camera = { yaw: 0.24, pitch: 0.22, dist: 5.6, target: [0.45, 0.05, 0] };
+      var goal = { yaw: 0.24, pitch: 0.22, dist: 5.6, target: [0.45, 0.05, 0] };
       var activePreset = 'full';
       var bouquetVisible = false;
       var simTime = 0;
@@ -871,9 +957,10 @@
       var lastTime = 0;
 
       var PRESETS = {
-        full: { yaw: 0.22, pitch: 0.22, dist: null, target: [0, 0.12, 0] },
+        full: { yaw: 0.22, pitch: 0.20, dist: null, target: [0.45, 0.05, 0] },
         roses: { yaw: -0.45, pitch: 0.30, dist: 1.75, target: [-0.36, 0.68, 0.56] },
         peonies: { yaw: 0.08, pitch: 0.26, dist: 1.65, target: [0.02, 0.92, 0.42] },
+        bear: { yaw: 0.22, pitch: 0.16, dist: 2.35, target: [1.68, -0.42, 0.26] },
         butterfly: { yaw: 0.15, pitch: 0.18, dist: 2.2, target: [0, 1.35, 0] },
         paper: { yaw: 0.12, pitch: 0.08, dist: 2.15, target: [0, -0.58, 0.32] }
       };
@@ -899,10 +986,10 @@
       }
 
       btnZoomIn.addEventListener('click', function () {
-        goal.dist = clamp(goal.dist * 0.78, 1.05, 8.8);
+        goal.dist = clamp(goal.dist * 0.78, 1.05, 9.8);
       });
       btnZoomOut.addEventListener('click', function () {
-        goal.dist = clamp(goal.dist * 1.28, 1.05, 8.8);
+        goal.dist = clamp(goal.dist * 1.28, 1.05, 9.8);
       });
 
       // Screen transitions
@@ -928,7 +1015,6 @@
         hudBottom.classList.remove('visible');
       }
 
-      // Tap button or letter card (avoid triggering accidentally while scrolling the text)
       btnReveal.addEventListener('click', function (e) {
         e.stopPropagation();
         showBouquet();
@@ -983,7 +1069,7 @@
       canvas.addEventListener('wheel', function (e) {
         e.preventDefault();
         var factor = e.deltaY > 0 ? 1.12 : 0.89;
-        goal.dist = clamp(goal.dist * factor, 1.05, 8.8);
+        goal.dist = clamp(goal.dist * factor, 1.05, 9.8);
       }, { passive: false });
 
       canvas.addEventListener('touchstart', function (e) {
@@ -1013,7 +1099,7 @@
           var px = e.touches[0].clientX - e.touches[1].clientX;
           var py = e.touches[0].clientY - e.touches[1].clientY;
           var dist = Math.sqrt(px * px + py * py);
-          goal.dist = clamp(goal.dist * (lastPinchDist / (dist || 1)), 1.05, 8.8);
+          goal.dist = clamp(goal.dist * (lastPinchDist / (dist || 1)), 1.05, 9.8);
           lastPinchDist = dist;
         }
       }, { passive: false });
@@ -1127,7 +1213,6 @@
 
         projected.sort(function (a, b) { return b.z - a.z; });
 
-        // Soft ambient glow behind bouquet
         var glowGrad = ctx.createRadialGradient(halfW, halfH - 16, 10, halfW, halfH - 16, Math.min(width, height) * 0.44);
         glowGrad.addColorStop(0, 'rgba(255, 120, 165, 0.08)');
         glowGrad.addColorStop(0.55, 'rgba(140, 88, 180, 0.03)');
